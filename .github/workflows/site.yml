@@ -1,0 +1,37 @@
+# The videos are kept in small parts, because large uploads break on a slow line.
+# This joins them, checks each one and puts the site online.
+name: Put the site online
+on:
+  push:
+    branches: [main]
+    paths: [parts/ready.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Join the videos
+        run: |
+          while read -r sum file; do
+            [ -n "$file" ] || continue
+            mkdir -p "$(dirname "$file")"
+            cat "parts/$file".??? > "$file"
+            echo "$sum  $file" | sha256sum -c -
+          done < parts/ready.txt
+          rm -rf parts .github
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v5
